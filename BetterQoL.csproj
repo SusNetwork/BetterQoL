@@ -22,4 +22,9 @@
     </PackageReference>
     <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.735" />
   </ItemGroup>
+
+  <!-- Build with -p:AmongUs="C:\Program Files (x86)\Steam\steamapps\common\Among Us" to deploy. -->
+  <Target Name="Copy" AfterTargets="Build" Condition="'$(AmongUs)' != ''">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(AmongUs)/BepInEx/plugins/" UseSymboliclinksIfPossible="true" />
+  </Target>
 </Project>

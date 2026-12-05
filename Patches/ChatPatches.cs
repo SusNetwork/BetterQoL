@@ -1,80 +1,98 @@
 using HarmonyLib;
-using TMPro;
 using UnityEngine;
 
 namespace BetterQoL.Patches;
 
-/// <summary>
-/// Port of AUR's ChatControllerUpdatePatch (AUR/Patches/ChatPatches.cs).
-/// AUR re-applies the colours and limits every frame because the game resets them.
-/// </summary>
+/// <summary>Applies BetterQoL's configured appearance and input rules to chat.</summary>
 [HarmonyPatch(typeof(ChatController), nameof(ChatController.Update))]
-internal static class ChatControllerUpdatePatch
+internal static class ChatInputSettingsPatch
 {
-	private const int DefaultCharacterLimit = 120;
-	private const int UnlimitedCharacterLimit = 999999999;
+	private const int NormalMessageLength = 120;
+	private const int ExtendedMessageLength = 999999999;
+	private static readonly Color NightBackground = new Color32(40, 40, 40, byte.MaxValue);
 
 	private static void Postfix(ChatController __instance)
 	{
-		if(!__instance || !__instance.freeChatField || !__instance.freeChatField.textArea || !__instance.freeChatField.background || __instance.freeChatField.textArea.compoText == null || !__instance.freeChatField.textArea.outputText) return;
-		if(!__instance.quickChatField || !__instance.quickChatField.background || __instance.quickChatField.text == null) return;
+		if(__instance == null) return;
 
-		if(BetterQoLPlugin.ChatDarkTheme.Value)
+		ApplyInputPalette(__instance);
+		ApplyCooldownSetting(__instance);
+		ApplyTextEntryRules(__instance);
+	}
+
+	private static void ApplyInputPalette(ChatController chat)
+	{
+		bool useNightColors = BetterQoLPlugin.ChatDarkTheme.Value;
+		Color surface = useNightColors ? NightBackground : Color.white;
+		Color ink = useNightColors ? Color.white : Color.black;
+
+		if(chat.freeChatField != null)
 		{
-			__instance.freeChatField.background.color = new Color32(40, 40, 40, byte.MaxValue);
-			__instance.freeChatField.textArea.compoText.Color(Color.white);
-			__instance.freeChatField.textArea.outputText.color = Color.white;
+			if(chat.freeChatField.background != null)
+				chat.freeChatField.background.color = surface;
 
-			__instance.quickChatField.background.color = new Color32(40, 40, 40, byte.MaxValue);
-			__instance.quickChatField.text.color = Color.white;
-		}
-		else
-		{
-			__instance.freeChatField.background.color = Color.white;
-			__instance.freeChatField.textArea.compoText.Color(Color.black);
-			__instance.freeChatField.textArea.outputText.color = Color.black;
-
-			__instance.quickChatField.background.color = Color.white;
-			__instance.quickChatField.text.color = Color.black;
-		}
-
-		if(BetterQoLPlugin.CustomChatCooldown.Value)
-		{
-			float cooldown = BetterQoLPlugin.GetChatCooldown();
-
-			// AUR clamps with "< 0.9f" against the default; we clamp against our own value
-			// so the game never resets the timer below what the user asked for.
-			if(__instance.timeSinceLastMessage < cooldown)
+			if(chat.freeChatField.textArea != null)
 			{
-				__instance.timeSinceLastMessage = cooldown;
+				if(chat.freeChatField.textArea.compoText != null)
+					chat.freeChatField.textArea.compoText.Color(ink);
+
+				if(chat.freeChatField.textArea.outputText != null)
+					chat.freeChatField.textArea.outputText.color = ink;
 			}
 		}
 
-		__instance.freeChatField.textArea.AllowSymbols = true;
-		__instance.freeChatField.textArea.AllowEmail = true;
-		__instance.freeChatField.textArea.characterLimit = BetterQoLPlugin.BypassCharacterLimit.Value
-			? UnlimitedCharacterLimit
-			: DefaultCharacterLimit;
+		if(chat.quickChatField != null)
+		{
+			if(chat.quickChatField.background != null)
+				chat.quickChatField.background.color = surface;
+
+			if(chat.quickChatField.text != null)
+				chat.quickChatField.text.color = ink;
+		}
+	}
+
+	private static void ApplyCooldownSetting(ChatController chat)
+	{
+		if(!BetterQoLPlugin.CustomChatCooldown.Value) return;
+
+		float configuredDelay = BetterQoLPlugin.GetChatCooldown();
+		if(chat.timeSinceLastMessage < configuredDelay)
+			chat.timeSinceLastMessage = configuredDelay;
+	}
+
+	private static void ApplyTextEntryRules(ChatController chat)
+	{
+		if(chat.freeChatField == null || chat.freeChatField.textArea == null) return;
+
+		var entry = chat.freeChatField.textArea;
+		entry.AllowSymbols = true;
+		entry.AllowEmail = true;
+		entry.characterLimit = BetterQoLPlugin.BypassCharacterLimit.Value
+			? ExtendedMessageLength
+			: NormalMessageLength;
 	}
 }
 
-/// <summary>
-/// Port of AUR's ChatBubbleSetNamePatch: dark bubble background + white text.
-/// </summary>
+/// <summary>Styles newly-created chat bubbles according to the selected palette.</summary>
 [HarmonyPatch(typeof(ChatBubble), nameof(ChatBubble.SetName))]
-internal static class ChatBubbleSetNamePatch
+internal static class ChatBubbleAppearancePatch
 {
+	private static readonly Color NightBubble = new Color(0.1f, 0.1f, 0.1f, 1f);
+	private static readonly Color FadedNightBubble = new Color(0.1f, 0.1f, 0.1f, 0.7f);
+
 	private static void Postfix(ChatBubble __instance)
 	{
-		if(!BetterQoLPlugin.ChatDarkTheme.Value) return;
-		if(!__instance || !__instance.playerInfo || !__instance.playerInfo.Object || !__instance.playerInfo.Object.Data || !__instance.TextArea || !__instance.Background) return;
+		if(!BetterQoLPlugin.ChatDarkTheme.Value || __instance == null) return;
 
-		__instance.Background.color = new Color(0.1f, 0.1f, 0.1f, 1f);
-		__instance.TextArea.color = Color.white;
+		if(__instance.Background != null)
+			__instance.Background.color = NightBubble;
 
-		if(__instance.playerInfo.Object.Data.IsDead)
-		{
-			__instance.Background.color = new Color(0.1f, 0.1f, 0.1f, 0.7f);
-		}
+		if(__instance.TextArea != null)
+			__instance.TextArea.color = Color.white;
+
+		if(__instance.playerInfo && __instance.playerInfo.Object &&
+		   __instance.playerInfo.Object.Data && __instance.playerInfo.Object.Data.IsDead &&
+		   __instance.Background != null)
+			__instance.Background.color = FadedNightBubble;
 	}
 }

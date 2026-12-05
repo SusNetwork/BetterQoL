@@ -30,6 +30,12 @@ public class BetterQoLPlugin : BasePlugin
 	/// <summary>Marks cosmetics as free and treats local purchase checks as successful.</summary>
 	internal static ConfigEntry<bool> UnlockCosmetics;
 
+	/// <summary>Adds a "dlekS ehT" (reversed Skeld) button to the host map picker.</summary>
+	internal static ConfigEntry<bool> AddReversedSkeldMap;
+
+	/// <summary>Hides the animated backdrop behind the home screen.</summary>
+	internal static ConfigEntry<bool> RemoveMainMenuBackground;
+
 
 	public override void Load()
 	{
@@ -65,10 +71,22 @@ public class BetterQoLPlugin : BasePlugin
 			true,
 			"Mark cosmetics as free and bypass local purchase checks. This does not grant ownership on your Among Us account.");
 
+		AddReversedSkeldMap = Config.Bind(
+			"Maps",
+			"AddReversedSkeldMap",
+			true,
+			"Add a \"dlekS ehT\" (reversed Skeld) button to the host's map picker. Host only: other players do not need the mod.");
+
+		RemoveMainMenuBackground = Config.Bind(
+			"MainMenu",
+			"RemoveMainMenuBackground",
+			true,
+			"Hide the animated background texture behind the home screen, leaving a plain background.");
+
 
 		harmony.PatchAll();
 
-		Log.LogInfo($"BetterQoL loaded - chat QoL (dark theme: {ChatDarkTheme.Value}, custom cooldown: {CustomChatCooldown.Value}, bypass limit: {BypassCharacterLimit.Value}), cosmetics (unlock: {UnlockCosmetics.Value})");
+		Log.LogInfo($"BetterQoL loaded - chat QoL (dark theme: {ChatDarkTheme.Value}, custom cooldown: {CustomChatCooldown.Value}, bypass limit: {BypassCharacterLimit.Value}), cosmetics (unlock: {UnlockCosmetics.Value}), reversed Skeld map (enabled: {AddReversedSkeldMap.Value}), home screen background (removed: {RemoveMainMenuBackground.Value})");
 	}
 
 	/// <summary>
